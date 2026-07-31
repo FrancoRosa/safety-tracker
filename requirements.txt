@@ -1,0 +1,9 @@
+PySide6>=6.6
+ultralytics>=8.3
+opencv-python>=4.9
+numpy>=1.26
+
+# NOTE: installing this file alone will pull in a CUDA-enabled torch/
+# torchvision (and the nvidia-*-cu12 packages that come with it) even on a
+# CPU-only machine. Install requirements-cpu-torch.txt FIRST -- see the
+# README's "CPU-only install" section.

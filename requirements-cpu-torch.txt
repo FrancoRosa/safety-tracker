@@ -1,0 +1,8 @@
+# CPU-only torch build. Install this BEFORE requirements.txt so that when
+# ultralytics later asks for torch/torchvision, pip sees the requirement
+# already satisfied by these CPU wheels and never reaches for PyPI's
+# default CUDA build (which drags in nvidia-cublas-cu12, nvidia-cudnn-cu12,
+# nvidia-nccl-cu12, etc.).
+--index-url https://download.pytorch.org/whl/cpu
+torch>=2.2
+torchvision>=0.17
