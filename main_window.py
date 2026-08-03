@@ -43,7 +43,7 @@ from PySide6.QtWidgets import (
 )
 
 from video_worker import VideoWorker, MODES, TRACK_AGE_PRESETS, DEFAULT_TRACK_AGE
-
+from camera_list import list_cameras_linux  # adjust to your actual module name
 SIDEBAR_WIDTH = 260
 
 
@@ -87,12 +87,14 @@ class Sidebar(QWidget):
     clear_clicked = Signal()
     show_boxes_toggled = Signal(bool)
     show_trails_toggled = Signal(bool)
-    start_clicked = Signal(str, str)  # model_path, camera_source
+    start_clicked = Signal(str, int)  # model_path, camera_source
     stop_clicked = Signal()
 
     def __init__(self):
         super().__init__()
-        self.setFixedWidth(SIDEBAR_WIDTH)
+        # self.setFixedWidth(SIDEBAR_WIDTH)
+        self.setMinimumWidth(0)
+        self.setMaximumWidth(SIDEBAR_WIDTH)
         self.setStyleSheet(
             """
             QWidget { background-color: #17171d; color: #e8e8ec; }
@@ -126,9 +128,18 @@ class Sidebar(QWidget):
         source_box = QGroupBox("Source")
         form = QFormLayout(source_box)
         self.model_path_edit = QLineEdit("yolo26n.pt")
-        self.camera_edit = QLineEdit("0")
-        form.addRow("Model", self.model_path_edit)
-        form.addRow("Camera", self.camera_edit)
+        # self.camera_edit = QLineEdit("0")
+        # form.addRow("Model", self.model_path_edit)
+        self.camera_combo = QComboBox()
+        self._populate_cameras()
+
+        refresh_row = QHBoxLayout()
+        self.refresh_cameras_btn = QPushButton("⟳")
+        self.refresh_cameras_btn.setFixedWidth(32)
+        self.refresh_cameras_btn.clicked.connect(self._populate_cameras)
+        refresh_row.addWidget(self.camera_combo, stretch=1)
+        refresh_row.addWidget(self.refresh_cameras_btn)
+        form.addRow("Camera", refresh_row)
 
         start_stop_row = QHBoxLayout()
         self.start_btn = QPushButton("Start")
@@ -142,7 +153,7 @@ class Sidebar(QWidget):
         self.start_btn.clicked.connect(
             lambda: self.start_clicked.emit(
                 self.model_path_edit.text().strip(),
-                self.camera_edit.text().strip(),
+                self.camera_combo.currentData(),
             )
         )
         self.stop_btn.clicked.connect(self.stop_clicked.emit)
@@ -258,8 +269,17 @@ class Sidebar(QWidget):
         self.start_btn.setEnabled(not running)
         self.stop_btn.setEnabled(running)
         self.model_path_edit.setEnabled(not running)
-        self.camera_edit.setEnabled(not running)
+        self.camera_combo.setEnabled(not running)
 
+    def _populate_cameras(self):
+        current_idx = self.camera_combo.currentData()
+        self.camera_combo.clear()
+        for idx, name in list_cameras_linux():
+            self.camera_combo.addItem(f"{name} (/dev/video{idx})", userData=idx)
+        if current_idx is not None:
+            pos = self.camera_combo.findData(current_idx)
+            if pos >= 0:
+                self.camera_combo.setCurrentIndex(pos)
 
 class TopBar(QWidget):
     """Floating strip with the hide-menu and fullscreen toggle buttons."""
@@ -288,7 +308,7 @@ class TopBar(QWidget):
         self.menu_btn.clicked.connect(self.toggle_menu_clicked.emit)
         self.fullscreen_btn.clicked.connect(self.toggle_fullscreen_clicked.emit)
 
-        title = QLabel("YOLO26 Tracker")
+        title = QLabel("Safety camera")
 
         layout.addWidget(self.menu_btn)
         layout.addWidget(self.fullscreen_btn)
@@ -299,7 +319,7 @@ class TopBar(QWidget):
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("YOLO26 Tracker")
+        self.setWindowTitle("Safety Camera")
         self.resize(1400, 900)
         self.setStyleSheet("QMainWindow { background-color: #0b0b0f; }")
 
@@ -366,6 +386,7 @@ class MainWindow(QMainWindow):
             self.showNormal()
             self.top_bar.fullscreen_btn.setText("⛶ Fullscreen")
         else:
+            self._sidebar_visible = False
             self.showFullScreen()
             self.top_bar.fullscreen_btn.setText("⛶ Exit fullscreen")
         self._is_fullscreen = not self._is_fullscreen
@@ -375,6 +396,7 @@ class MainWindow(QMainWindow):
             self.toggle_fullscreen()
 
     def toggle_sidebar(self):
+        print("Toggle menu")
         target = 0 if self._sidebar_visible else SIDEBAR_WIDTH
         self._sidebar_anim.stop()
         self._sidebar_anim.setStartValue(self.sidebar.width())
@@ -383,13 +405,13 @@ class MainWindow(QMainWindow):
         self._sidebar_visible = not self._sidebar_visible
 
     # -- worker lifecycle -------------------------------------------------
-    def start_worker(self, model_path: str, camera_source: str):
+    def start_worker(self, model_path: str, camera_index: int):
         if self.worker is not None:
             return
         # allow numeric camera index or a path/URL
-        cam: object = int(camera_source) if camera_source.isdigit() else camera_source
+        # cam: object = int(camera_source) if camera_source.isdigit() else camera_source
 
-        self.worker = VideoWorker(model_path=model_path or "yolo26n.pt", camera_source=cam)
+        self.worker = VideoWorker(model_path=model_path or "yolo26n.pt", camera_source=camera_index)
         self.worker.frame_ready.connect(self.video_label.set_frame)
         self.worker.model_ready.connect(self.sidebar.populate_classes)
         self.worker.error.connect(self._on_worker_error)

@@ -1,4 +1,4 @@
-# YOLO26 Tracker UI
+# Safety camera UI
 
 A PySide6 (Qt) tablet/kiosk UI around your `tracker26.py` tracking logic —
 same `model.track(persist=True)` + trail-drawing approach, wrapped in a
